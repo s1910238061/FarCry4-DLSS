@@ -1,6 +1,6 @@
 # Far Cry 4 DLSS and DLAA
 
-A mod for Far Cry 4 that adds DLSS 4 and DLAA.
+A mod for Far Cry 4 that adds DLSS 4, DLAA and Framegen.
 
 To be clear: this mod was built about 99% by Claude.
 
