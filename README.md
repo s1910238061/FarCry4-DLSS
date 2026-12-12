@@ -108,7 +108,7 @@ If you want to read the code, start with [docs/how-it-works.md](docs/how-it-work
 
 ## License
 
-**My own code** (everything in `src` and `tools`, the text in `docs`, and `build.bat`) is open source under the MIT license, see [LICENSE](LICENSE). You can use it, change it, share it and even sell it. Just keep the license text with it.
+**My own code** (everything in `src` and `tools`, the text in `docs`, and `build.bat`) is open source under the MIT license, see [LICENSE](LICENSE). You can use it, change it, share it: build your own better version with this code!. Just keep the license text with it.
 
 **The parts from others are not mine**, so that permission doesn't cover them:
 
