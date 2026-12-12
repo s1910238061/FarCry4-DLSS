@@ -9,7 +9,7 @@ A mod for Far Cry 4 that adds DLSS 4, DLAA and Framegen.
 **This is a beta.** I haven't tested every level, so you may run into bugs.
 
 - **DLAA and DLSS:** nice temporal anti-aliasing, the kind with barely any ghosting or flickering
-- **Frame generation:** up to 2x the fps on RTX 40 and up to 3x on RTX 50. I only have an RTX 30 card, where an earlier version of this mod worked with unofficial frame generation. It's not tested on RTX 40 and 50 yet, so please tell me if it works for you
+- **Frame generation:** up to 2x the fps on RTX 40 and up to 3x on RTX 50. I only have an RTX 30 card, so it was only tested via an unofficial frame generation way. It's not tested on RTX 40 and 50 yet, so please tell me if it works for you
 - **Overlay** with fps, frame pacing and CPU load
 - **Frame limiter**
 - Everything is in one menu inside the game, press **Insert** to open it
