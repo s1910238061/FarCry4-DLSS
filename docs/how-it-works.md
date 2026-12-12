@@ -16,7 +16,6 @@ The mod has to notice what the game does. For that it swaps addresses in memory:
 |---|---|
 | [present_hook.cpp](../src/present_hook.cpp) | "This frame is finished, show it." Runs once per frame. |
 | [context_hooks.cpp](../src/context_hooks.cpp) | Where the game draws, the camera data it sends, and its texture settings. |
-| [txaa_hook.cpp](../src/txaa_hook.cpp) | The game's own TXAA. |
 | [input.cpp](../src/input.cpp) | Mouse and keyboard, only while the menu is open. |
 
 ## One frame with DLSS
@@ -41,7 +40,7 @@ NVIDIA's frame generation needs DirectX 12, but the game uses DirectX 11. So [dx
 |---|---|
 | `main` | Start |
 | `dinput8_exports` | Passes calls on to the real dinput8.dll |
-| `present_hook`, `context_hooks`, `txaa_hook`, `import_hook` | Hooks |
+| `present_hook`, `context_hooks`, `import_hook` | Hooks |
 | `scene_finder` | Finds out what the game is drawing right now |
 | `camera` | Shifts the camera |
 | `low_resolution` | Switches the game to a lower resolution |
@@ -53,6 +52,7 @@ NVIDIA's frame generation needs DirectX 12, but the game uses DirectX 11. So [dx
 | `dx12_presenter`, `frame_generation` | Frame generation |
 | `menu`, `overlay`, `input` | What you see and click |
 | `frame_statistics`, `speed_test`, `gpu_timer` | Measuring |
+| `screenshots` | Takes pictures to compare the kinds of anti-aliasing |
 | `settings`, `log` | dlaa.ini and dlaa.log |
 | `matrix`, `common` | Small helpers |
 | `test_functions` | Only for automated tests |

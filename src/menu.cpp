@@ -7,6 +7,7 @@
 #include "low_resolution.h"
 #include "overlay.h"
 #include "scene_finder.h"
+#include "screenshots.h"
 #include "settings.h"
 #include "speed_test.h"
 #include "upscaler.h"
@@ -49,7 +50,7 @@ static const ULONGLONG MESSAGE_MS = 2500;
 
 static bool mode_is_possible(Mode mode)
 {
-    return mode != Mode::DLSS || (low_resolution_is_possible() && !scene_finder_game_uses_txaa());
+    return mode != Mode::DLSS || (low_resolution_is_possible() && !scene_finder_game_uses_msaa());
 }
 
 static void set_mode(Mode mode)
@@ -173,11 +174,13 @@ static void handle_keys(IDXGISwapChain* swap_chain)
     // pressed before the menu opened would count as pressed afterwards.
     const bool compare = input_key_pressed(settings.compare_key);
     const bool speed_test = input_key_pressed(VK_F7);
+    const bool screenshots = input_key_pressed(VK_F6);
     const bool open = input_key_pressed(settings.menu_key);
     const bool up = input_key_pressed(VK_UP, true), down = input_key_pressed(VK_DOWN, true);
     const bool left = input_key_pressed(VK_LEFT, true), right = input_key_pressed(VK_RIGHT, true);
 
-    if (settings.developer_keys && speed_test) speed_test_start();
+    if (settings.developer_keys && speed_test && !screenshots_are_running()) speed_test_start();
+    if (settings.developer_keys && screenshots) screenshots_start();
     if (settings.developer_keys && compare)
     {
         toggle_mode();
@@ -204,7 +207,6 @@ static StatusLine describe_status()
 {
     StatusLine line = {};
     const char* name = settings.mode == Mode::DLSS ? "DLSS" : "DLAA";
-    const bool game_uses_txaa = scene_finder_game_uses_txaa();
 
     if (settings.mode == Mode::Off)
     {
@@ -231,13 +233,12 @@ static StatusLine describe_status()
     {
         char time[40] = "";
         if (upscaler_gpu_time() > 0) sprintf_s(time, ": %.1f ms per frame", upscaler_gpu_time());
-        sprintf_s(line.text, "%s is running%s%s", name, time,
-                  game_uses_txaa ? ". It is lighter with the game's own anti-aliasing Off." : "");
+        sprintf_s(line.text, "%s is running%s", name, time);
         line.color = GREEN;
         break;
     }
     case UpscalerStatus::Waiting:
-        if (settings.mode == Mode::DLSS && game_uses_txaa) strcpy_s(line.text, "DLSS needs the game's own anti-aliasing to be Off.");
+        if (scene_finder_game_uses_msaa()) sprintf_s(line.text, "%s needs the game's own anti-aliasing to be Off.", name);
         else sprintf_s(line.text, "%s is waiting for the 3D picture. If this stays, set the game's own anti-aliasing to Off.", name);
         line.color = YELLOW;
         break;
@@ -429,8 +430,8 @@ static void draw_overlay_row(const Layout& layout)
 static void draw_developer_keys_row(const Layout& layout)
 {
     draw_label(ROW_DEVELOPER_KEYS, "Developer keys", layout);
-    char text[64];
-    sprintf_s(text, "%s compare, F7 speed test", key_name(settings.compare_key));
+    char text[80];
+    sprintf_s(text, "%s compare, F7 speed test, F6 screenshots", key_name(settings.compare_key));
     bool on = settings.developer_keys;
     if (ImGui::Checkbox(text, &on))
     {
@@ -470,7 +471,7 @@ static void draw_menu(float text_size)
     if (!stays_open) open_or_close(false, nullptr);  // the small x was clicked
 }
 
-// A short message in the corner, after the compare key or during the speed test.
+// A short message in the corner, after a developer key.
 static void draw_message(float text_size)
 {
     ImGui::SetNextWindowPos(ImVec2(text_size * 2, text_size * 2));
@@ -482,6 +483,7 @@ static void draw_message(float text_size)
     const char* last_name = settings.last_active_mode == Mode::DLSS ? "DLSS" : "DLAA";
 
     if (speed_test_is_running()) ImGui::Text("Speed test: %s. Please stand still.", speed_test_current_mode());
+    else if (const char* text = screenshots_message()) ImGui::TextUnformatted(text);
     else if (settings.mode == Mode::Off) ImGui::Text("%s off", last_name);
     else if (just_switched || upscaler_status() == UpscalerStatus::Running) ImGui::TextUnformatted(last_name);
     else
@@ -611,7 +613,7 @@ void menu_frame(IDXGISwapChain* swap_chain, ID3D11DeviceContext* context)
     upscaler_measure(input_menu_is_open() || speed_test_is_running());
 
     if (!settings.show_overlay) overlay_switched_off();
-    const bool show_message = GetTickCount64() < message_until || speed_test_is_running();
+    const bool show_message = GetTickCount64() < message_until || speed_test_is_running() || screenshots_message();
     if (!input_menu_is_open() && !show_message && !settings.show_overlay) return;
 
     ComPtr<ID3D11Device> device;

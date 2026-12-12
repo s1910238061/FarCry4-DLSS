@@ -27,6 +27,11 @@ struct FrameState
     ComPtr<ID3D11Texture2D> picture, smaa_result;
     bool smaa_found_edges = false;
 
+    // Which of the game's own anti-aliasing we saw
+    bool smaa_ran = false;
+    bool txaa_ran = false;
+    UINT msaa_samples = 1;
+
     // Step 4
     bool waiting_for_dlss = false;   // depth and motion were kept
     ComPtr<ID3D11Texture2D> small_picture, large_picture;
@@ -35,7 +40,9 @@ static FrameState& frame = *new FrameState;  // never deleted, see common.h
 
 static Size window_size;
 static bool dlss_finished_last_frame = false;
-static ULONGLONG last_txaa = 0;
+static bool last_frame_used_txaa = false;
+static bool last_frame_used_smaa = false;
+static UINT last_frame_msaa_samples = 1;
 
 static OwnTexture& clean_picture = *new OwnTexture;
 static Size clean_picture_size;
@@ -43,8 +50,20 @@ static bool has_clean_picture = false;
 
 
 Size scene_finder_window_size() { return window_size; }
-void scene_finder_note_txaa() { last_txaa = GetTickCount64(); }
-bool scene_finder_game_uses_txaa() { return last_txaa && GetTickCount64() - last_txaa < 500; }
+void scene_finder_note_txaa() { frame.txaa_ran = true; }
+bool scene_finder_game_uses_msaa() { return last_frame_msaa_samples > 1; }
+
+const char* scene_finder_game_anti_aliasing()
+{
+    switch (last_frame_msaa_samples)
+    {
+    case 1: return last_frame_used_smaa ? "SMAA" : "No AA";
+    case 2: return last_frame_used_txaa ? "TXAA 2x" : "MSAA 2x";
+    case 4: return last_frame_used_txaa ? "TXAA 4x" : "MSAA 4x";
+    case 8: return "MSAA 8x";
+    default: return "MSAA";
+    }
+}
 
 static Size size_of(const D3D11_TEXTURE2D_DESC& info) { return { info.Width, info.Height }; }
 
@@ -120,6 +139,14 @@ static bool is_possible_scene_size(Size size)
 {
     if (size == window_size) return true;
     return settings.mode == Mode::DLSS && !window_size.is_empty() && size == quality_render_size(settings.quality, window_size);
+}
+
+// With MSAA the game draws the scene with several samples for every pixel.
+static void look_for_msaa(const Target& target)
+{
+    const bool is_scene_with_samples = target.has_depth && target.info.Format == DXGI_FORMAT_R16G16B16A16_TYPELESS &&
+                                       target.info.SampleDesc.Count > 1 && is_possible_scene_size(size_of(target.info));
+    if (is_scene_with_samples) frame.msaa_samples = target.info.SampleDesc.Count;
 }
 
 static bool is_scene(const D3D11_TEXTURE2D_DESC& info)
@@ -211,6 +238,7 @@ static void undo_smaa(ID3D11DeviceContext* context, const Target& target)
     else if (same_size && target.count == 1 && is_picture && frame.smaa_found_edges)
     {
         frame.smaa_result = target.texture;
+        frame.smaa_ran = true;
     }
     else if (frame.smaa_result)
     {
@@ -275,6 +303,7 @@ bool scene_finder_target_changed(ID3D11DeviceContext* context, UINT count, ID3D1
     for (UINT i = 0; i < count; ++i)
         if (targets[i]) ++target.count;  // the game may pass more places than it uses
     list_target(target, depth);
+    look_for_msaa(target);
 
     bool mod_has_drawn = run_dlss_if_enlarged();
 
@@ -303,6 +332,9 @@ void scene_finder_begin_frame()
         upscaler_end_frame();
     }
     list_targets_if_nothing_is_found();
+    last_frame_used_smaa = frame.smaa_ran;
+    last_frame_used_txaa = frame.txaa_ran;
+    last_frame_msaa_samples = frame.msaa_samples;
     frame = FrameState();
 }
 
@@ -312,7 +344,7 @@ void scene_finder_end_frame(ID3D11DeviceContext* context, Size new_window_size)
     window_size = new_window_size;
 
     // Ask the game for the resolution that the next frames need.
-    const bool use_dlss = settings.mode == Mode::DLSS && !upscaler_has_failed() && !scene_finder_game_uses_txaa();
+    const bool use_dlss = settings.mode == Mode::DLSS && !upscaler_has_failed() && !scene_finder_game_uses_msaa();
     const Size render_size = use_dlss ? quality_render_size(settings.quality, window_size) : Size();
     if (!window_size.is_empty() && (use_dlss || settings.mode != Mode::DLSS)) low_resolution_set(render_size, window_size);
 

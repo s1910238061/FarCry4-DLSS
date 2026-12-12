@@ -8,6 +8,7 @@
 #include "texture_detail.h"
 #include "upscaler.h"
 
+#include <intrin.h>
 #include <string.h>
 
 // Positions in the table, in the order in which DirectX declares the functions.
@@ -34,9 +35,6 @@ static SetTargetsFunction original_set_targets;
 static SetTargetsAndUavsFunction original_set_targets_and_uavs;
 
 static ID3D11DeviceContext* hooked_context;
-static bool watching_targets = false;
-
-void context_hooks_watch_targets(bool on) { watching_targets = on; }
 
 
 // ---- Camera buffers ----
@@ -107,19 +105,30 @@ static void STDMETHODCALLTYPE our_unmap(ID3D11DeviceContext* context, ID3D11Reso
 
 // ---- Drawing targets ----
 
+// NVIDIA's TXAA is a file of its own that also calls DirectX. If the caller is inside that
+// file, TXAA must be switched on in the game.
+static void look_for_txaa(void* caller)
+{
+    static BYTE* const begin = (BYTE*)GetModuleHandleA("GFSDK_TXAA.win64.dll");
+    if (!begin) return;
+    static const DWORD size = ((IMAGE_NT_HEADERS*)(begin + ((IMAGE_DOS_HEADER*)begin)->e_lfanew))->OptionalHeader.SizeOfImage;
+    if (caller >= begin && caller < begin + size) scene_finder_note_txaa();
+}
+
 static void before_targets_change(ID3D11DeviceContext* context, UINT count, ID3D11RenderTargetView* const* targets, ID3D11DepthStencilView* depth)
 {
     // When the game draws its objects it fills five textures at once. The fifth one
     // receives how far every pixel has moved since the last frame.
     if (targets && count >= 5 && count <= 8) upscaler_remember_motion(targets[4]);
 
-    if (watching_targets && scene_finder_target_changed(context, count, targets, depth))
+    if (scene_finder_target_changed(context, count, targets, depth))
         context_hooks_install(context);  // our own drawing can remove the hooks
 }
 
 static void STDMETHODCALLTYPE our_set_targets(ID3D11DeviceContext* context, UINT count, ID3D11RenderTargetView* const* targets,
                                               ID3D11DepthStencilView* depth)
 {
+    look_for_txaa(_ReturnAddress());
     before_targets_change(context, count, targets, depth);
     original_set_targets(context, count, targets, depth);
 }
@@ -128,6 +137,7 @@ static void STDMETHODCALLTYPE our_set_targets_and_uavs(ID3D11DeviceContext* cont
                                                        ID3D11DepthStencilView* depth, UINT first_uav, UINT uav_count,
                                                        ID3D11UnorderedAccessView* const* uavs, const UINT* counters)
 {
+    look_for_txaa(_ReturnAddress());
     before_targets_change(context, count, targets, depth);
     original_set_targets_and_uavs(context, count, targets, depth, first_uav, uav_count, uavs, counters);
 }

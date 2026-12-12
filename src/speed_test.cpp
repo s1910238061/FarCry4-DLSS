@@ -4,6 +4,8 @@
 #include "settings.h"
 #include "upscaler.h"
 
+#include <stdio.h>
+
 static const struct { Mode mode; int quality; const char* name; } STEPS[] = {
     { Mode::Off, 0, "Off" },
     { Mode::DLAA, 0, "DLAA" },
@@ -91,9 +93,14 @@ void speed_test_frame(double present_ms)
 
     const char* mode = settings.mode == Mode::Off ? "Off" : settings.mode == Mode::DLAA ? "DLAA" : "DLSS";
     const char* quality = settings.mode == Mode::DLSS ? quality_name(settings.quality) : "";
-    log_line("speed%s: %s %s, %.1f fps, slowest frame %.1f ms, of %.2f ms per frame %.2f waiting in Present, DLSS takes %.2f ms on the graphics card",
-             speed_test_is_running() ? " test" : "", mode, quality, measurement.frames * 1000 / duration, measurement.slowest_frame,
-             duration / measurement.frames, measurement.time_in_present / measurement.frames, upscaler_gpu_time());
+
+    // Only measured while the menu is open or the speed test runs.
+    char dlss_time[40] = "not measured";
+    if (upscaler_gpu_time() > 0) sprintf_s(dlss_time, "%.2f ms", upscaler_gpu_time());
+
+    log_line("speed%s: %s%s%s, %.1f fps, slowest frame %.1f ms, of %.2f ms per frame %.2f waiting in Present, DLSS on the graphics card: %s",
+             speed_test_is_running() ? " test" : "", mode, *quality ? " " : "", quality, measurement.frames * 1000 / duration, measurement.slowest_frame,
+             duration / measurement.frames, measurement.time_in_present / measurement.frames, dlss_time);
 
     measurement = Measurement();
     if (speed_test_is_running()) go_to_next_step();

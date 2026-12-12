@@ -1,6 +1,7 @@
 #include "frame_generation.h"
 #include "import_hook.h"
 #include "log.h"
+#include "screenshots.h"
 #include "speed_test.h"
 
 #include <math.h>
@@ -62,7 +63,7 @@ bool frame_generation_is_running() { return started && is_generating; }
 
 static int wanted_frames()
 {
-    if (speed_test_is_running()) return 0;  // it compares real frames
+    if (speed_test_is_running() || screenshots_are_running()) return 0;  // they compare real frames
     return settings.generated_frames < most_generated_frames ? settings.generated_frames : most_generated_frames;
 }
 

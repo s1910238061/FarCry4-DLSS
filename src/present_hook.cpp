@@ -8,6 +8,7 @@
 #include "log.h"
 #include "menu.h"
 #include "scene_finder.h"
+#include "screenshots.h"
 #include "speed_test.h"
 
 #include <dxgi1_6.h>
@@ -21,20 +22,14 @@ static double last_present_ms = 0;  // how long showing the last picture took
 // Everything that the mod does between two frames of the game.
 static void finish_frame(IDXGISwapChain* swap_chain, ID3D11DeviceContext* context)
 {
-    // With the game's TXAA, the mod is called from txaa_hook.cpp instead.
-    static int frames_without_txaa = 0;
-    frames_without_txaa = scene_finder_game_uses_txaa() ? 0 : frames_without_txaa + 1;
-    if (frames_without_txaa > 3)
-    {
-        scene_finder_begin_frame();
-        context_hooks_watch_targets(true);
-        context_hooks_install(context);
-    }
+    scene_finder_begin_frame();
+    context_hooks_install(context);
 
     DXGI_SWAP_CHAIN_DESC description = {};
     swap_chain->GetDesc(&description);
     speed_test_frame(last_present_ms);
     scene_finder_end_frame(context, { description.BufferDesc.Width, description.BufferDesc.Height });
+    screenshots_frame(swap_chain, context);
     menu_frame(swap_chain, context);
 }
 

@@ -3,7 +3,6 @@
 #include "log.h"
 #include "present_hook.h"
 #include "settings.h"
-#include "txaa_hook.h"
 
 #include <string.h>
 
@@ -38,10 +37,23 @@ static void stay_off_after_crash()
     log_line("the game closed while DLSS or DLAA was starting last time, so it stays off; switch it on in the menu to try again");
 }
 
+// Early versions of this mod were installed in place of the game's TXAA file. Two at once
+// would get in each other's way, so this one leaves the work to the old one.
+static bool old_version_is_installed()
+{
+    HMODULE txaa = nullptr;
+    for (int attempt = 0; attempt < 600 && !txaa; ++attempt)  // wait until the game has loaded it
+    {
+        if (attempt > 0) Sleep(100);
+        txaa = GetModuleHandleA("GFSDK_TXAA.win64.dll");
+    }
+    return txaa && GetProcAddress(txaa, "dlaa_toggle");
+}
+
 // Runs next to the game, so that the game doesn't have to wait for us.
 static DWORD WINAPI start_mod(void*)
 {
-    if (!txaa_hook_install()) return 0;
+    if (old_version_is_installed()) return 0;
 
     log_open(mod_folder);
     settings_load(mod_folder);

@@ -38,5 +38,5 @@ rc /nologo /fo build\version.res src\version.rc || exit /b 1
 rem ---- Put everything together into one file ----
 link /nologo /DLL /DEF:src\exports.def /OUT:build\dinput8.dll build\*.obj build\imgui\*.obj build\version.res ^
     third_party\DLSS\lib\Windows_x86_64\x64\nvsdk_ngx_d.lib ^
-    d3d11.lib dxgi.lib d3dcompiler.lib dxguid.lib user32.lib advapi32.lib shell32.lib psapi.lib || exit /b 1
+    d3d11.lib dxgi.lib d3dcompiler.lib dxguid.lib user32.lib advapi32.lib shell32.lib psapi.lib ole32.lib || exit /b 1
 echo Done: build\dinput8.dll
