@@ -1,0 +1,13 @@
+; The functions that other programs can find in our file, and their names inside the mod.
+EXPORTS
+    DirectInput8Create = our_DirectInput8Create
+    DllGetClassObject = our_DllGetClassObject PRIVATE
+    DllCanUnloadNow = our_DllCanUnloadNow PRIVATE
+
+    ; For automated tests, see test_functions.cpp
+    dlaa_toggle = test_toggle_mode
+    menu_test_key = test_press_key
+    menu_test_mouse = test_move_mouse
+    subres_test = test_use_fake_game
+    dlaa_test_keys = test_start_speed_test
+    hud_test = test_measure_frames

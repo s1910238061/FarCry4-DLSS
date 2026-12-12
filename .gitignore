@@ -1,0 +1,10 @@
+# Made by build.bat
+build/
+
+# NVIDIA's files must not be in this repository. Everyone downloads them from NVIDIA.
+third_party/DLSS/
+third_party/Streamline/
+nvsdk_ngx*
+nvngx*
+*.dll
+*.lib
