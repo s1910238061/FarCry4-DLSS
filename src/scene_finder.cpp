@@ -1,5 +1,6 @@
 #include "scene_finder.h"
 #include "context_state.h"
+#include "ground_detail.h"
 #include "log.h"
 #include "low_resolution.h"
 #include "settings.h"
@@ -39,7 +40,7 @@ struct FrameState
 static FrameState& frame = *new FrameState;  // never deleted, see common.h
 
 static Size window_size;
-static bool dlss_finished_last_frame = false;
+static bool upscaler_worked_last_frame = false;
 static bool last_frame_used_txaa = false;
 static bool last_frame_used_smaa = false;
 static UINT last_frame_msaa_samples = 1;
@@ -209,6 +210,7 @@ static bool use_finished_scene(ID3D11DeviceContext* context)
 
     if (scene_is_small) frame.waiting_for_dlss = upscaler_keep_scene(context, color.Get(), depth.Get(), frame.scene_size, window_size);
     else frame.dlaa_ran = upscaler_run_dlaa(context, target.Get(), color.Get(), depth.Get());
+    if (frame.dlaa_ran) upscaler_worked_last_frame = true;
     return true;
 }
 
@@ -282,7 +284,7 @@ static bool run_dlss_if_enlarged()
     {
         frame.waiting_for_dlss = false;
         upscaler_run_dlss(frame.small_picture.Get(), frame.large_picture.Get());
-        dlss_finished_last_frame = !upscaler_has_failed();
+        upscaler_worked_last_frame = !upscaler_has_failed();
     }
     frame.large_picture.Reset();
     frame.small_picture.Reset();
@@ -348,8 +350,10 @@ void scene_finder_end_frame(ID3D11DeviceContext* context, Size new_window_size)
     const Size render_size = use_dlss ? quality_render_size(settings.quality, window_size) : Size();
     if (!window_size.is_empty() && (use_dlss || settings.mode != Mode::DLSS)) low_resolution_set(render_size, window_size);
 
-    // Sharper textures only help if DLSS really works.
-    const bool sharper = dlss_finished_last_frame && use_dlss && settings.sharper_textures;
-    texture_detail_set(context, sharper ? settings.quality : NORMAL_DETAIL);
-    dlss_finished_last_frame = false;
+    // Sharper textures only help if DLSS or DLAA really works.
+    const bool sharper = upscaler_worked_last_frame && use_dlss && settings.sharper_textures;
+    if (sharper) texture_detail_set(context, settings.quality);
+    else texture_detail_set(context, upscaler_worked_last_frame ? FULL_RESOLUTION : NORMAL_DETAIL);
+    ground_detail_set(context, sharper ? quality_scale(settings.quality) : 1.0f);
+    upscaler_worked_last_frame = false;
 }

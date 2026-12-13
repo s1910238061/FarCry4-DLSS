@@ -11,8 +11,9 @@ static const struct { Mode mode; int quality; const char* name; } STEPS[] = {
     { Mode::DLAA, 0, "DLAA" },
     { Mode::DLSS, 0, "DLSS Quality" },
     { Mode::DLSS, 2, "DLSS Performance" },
+    { Mode::DLSS, 3, "DLSS Ultra Performance" },
 };
-static const int STEP_COUNT = 4;
+static const int STEP_COUNT = 5;
 static const int ROUNDS = 2;
 static const int NOT_RUNNING = -1;
 

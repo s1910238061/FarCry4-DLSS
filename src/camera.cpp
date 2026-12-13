@@ -37,6 +37,7 @@ static unsigned frame_number;
 
 static int view_buffers_seen, view_buffers_shifted;  // in this frame
 static int inverse_matrices_shifted;
+static int fur_cameras_shifted;
 
 static bool game_shift_known;        // in this frame
 static Shift game_shift;             // the game's SMAA may move the camera as well
@@ -111,10 +112,10 @@ void camera_next_frame()
     if (frame_number % 600 == 0 || times_logged < 5)
     {
         ++times_logged;
-        log_line("frame %u: jitter %+.3f %+.3f, view buffers %d (shifted %d), shadow and light matrices %d",
-                 frame_number, jitter.x, jitter.y, view_buffers_seen, view_buffers_shifted, inverse_matrices_shifted);
+        log_line("frame %u: jitter %+.3f %+.3f, view buffers %d (shifted %d), shadow and light matrices %d, simulated fur %d",
+                 frame_number, jitter.x, jitter.y, view_buffers_seen, view_buffers_shifted, inverse_matrices_shifted, fur_cameras_shifted);
     }
-    view_buffers_seen = view_buffers_shifted = inverse_matrices_shifted = 0;
+    view_buffers_seen = view_buffers_shifted = inverse_matrices_shifted = fur_cameras_shifted = 0;
     game_shift_known = false;
     choose_next_jitter();
 }
@@ -295,6 +296,47 @@ static void shift_inverse_matrix(Register* matrix)
     }
 }
 
+// Simulated fur is drawn by NVIDIA's HairWorks. It doesn't use the game's camera buffers, it
+// has one of its own, which starts with the camera matrix. Without the shift the fur would
+// stay where it is while everything else moves, and DLSS would see it shake in every frame.
+static void shift_fur_camera(Register* matrix)
+{
+    // HairWorks stores its matrices the other way round than the game: the columns, not the
+    // rows, are x, y, z and w. Compare the directions of x, y and w.
+    float xx = 0, yy = 0, ww = 0, xw = 0, yw = 0;
+    for (int row = 0; row < 3; ++row)
+    {
+        const float x = matrix[row][0], y = matrix[row][1], w = matrix[row][3];
+        xx += x * x;
+        yy += y * y;
+        ww += w * w;
+        xw += x * w;
+        yw += y * w;
+    }
+    if (!(ww > 0)) return;  // no perspective: the fur's shadow is being drawn
+
+    // Without a shift, x and y are at right angles to w. So what they have in common with w
+    // is a shift made by the game, and what is left is the lens.
+    const Shift shift_in_matrix = { xw / ww, yw / ww };
+    const float lens_x = sqrtf(ww / (xx - xw * shift_in_matrix.x));
+    const float lens_y = sqrtf(ww / (yy - yw * shift_in_matrix.y));
+
+    // Only change it if it belongs to one of the main cameras.
+    for (const Lens& lens : known_lenses)
+    {
+        if (!(lens.x > 0) || !nearly_equal(lens_x, lens.x) || !nearly_equal(lens_y, lens.y)) continue;
+        const float shift_x = 2 * jitter.x / render_size.width - shift_in_matrix.x;
+        const float shift_y = -2 * jitter.y / render_size.height - shift_in_matrix.y;
+        for (int row = 0; row < 4; ++row)
+        {
+            matrix[row][0] += shift_x * matrix[row][3];
+            matrix[row][1] += shift_y * matrix[row][3];
+        }
+        ++fur_cameras_shifted;
+        return;
+    }
+}
+
 // The game smooths its shadows by mixing in the shadows of the last frame. It doesn't know
 // about our shift, and the smoothing switches itself on and off at strong contrasts, which
 // flickers at low resolutions. DLSS smooths much better, so tell the game to use only the
@@ -309,14 +351,52 @@ static void switch_off_shadow_smoothing(Register* registers)
     if (is_our_size && share_of_new_frame > 0 && share_of_new_frame <= 1) share_of_new_frame = 1;
 }
 
+// Things close to the camera get blurred. The game makes the blur stronger at low resolutions
+// and weaker at high ones, so every DLSS quality would look different. This gives all of them
+// the blur of 1080p.
+//
+// The game sends three numbers for it: the width of the blur in parts of the picture (x and y)
+// and in pixels (z). The last one also decides how much of the blur gets mixed into the sharp
+// picture. Returns false if these are not the numbers of the blur.
+static bool correct_near_blur(float* blur)
+{
+    // The blur works at half the resolution. The numbers belong together, that's how to
+    // recognise them.
+    const float width = render_size.width / 2.0f, height = render_size.height / 2.0f;
+    if (!(blur[2] > 0) || !nearly_equal(blur[0] * width, blur[2]) || !nearly_equal(blur[1] * height, blur[2])) return false;
+
+    // The game divides z by the height of the picture. x and y are divided by it once more, to
+    // get from pixels to parts of the picture.
+    const float correction = render_size.height / 1080.0f;
+    blur[0] *= correction * correction;
+    blur[1] *= correction * correction;
+    blur[2] *= correction;
+    return true;
+}
+
+// The last step puts the picture together. It needs the numbers of the blur as well.
+static void correct_last_step(Register* registers)
+{
+    if (!correct_near_blur(registers[1])) return;
+
+    // The game also adds film grain here. DLSS enlarges the picture afterwards, and the grain
+    // with it. Make it weaker by the same amount, or it would stand out.
+    float& film_grain = registers[19][1];
+    film_grain *= (float)render_size.height / output_size.height;
+}
+
 // The game's smaller buffers are recognised by their size. It rounds sizes up to 64 bytes
 // in some places, so there are two sizes for each.
 static bool is_shadow_smoothing_buffer(UINT size) { return size == 112 || size == 128; }
+static bool is_near_blur_buffer(UINT size) { return size == 112 || size == 128; }
+static bool is_last_step_buffer(UINT size) { return size == 352 || size == 384; }
 static bool is_lighting_buffer(UINT size) { return size == 1648 || size == 1664; }
+static bool is_fur_buffer(UINT size) { return size == 368; }
 
 bool camera_wants_buffer(UINT size)
 {
-    return size == view_buffer::SIZE || size == 176 || size == 192 || is_lighting_buffer(size) || is_shadow_smoothing_buffer(size);
+    return size == view_buffer::SIZE || size == 176 || size == 192 || is_lighting_buffer(size) ||
+           is_shadow_smoothing_buffer(size) || is_near_blur_buffer(size) || is_last_step_buffer(size) || is_fur_buffer(size);
 }
 
 void camera_edit_buffer(float* numbers, UINT size)
@@ -324,7 +404,13 @@ void camera_edit_buffer(float* numbers, UINT size)
     Register* registers = (Register*)numbers;
 
     if (size == view_buffer::SIZE) edit_view_buffer(registers);
-    else if (is_shadow_smoothing_buffer(size)) switch_off_shadow_smoothing(registers);
+    else if (is_shadow_smoothing_buffer(size) || is_near_blur_buffer(size))  // both have the same size
+    {
+        switch_off_shadow_smoothing(registers);
+        correct_near_blur(registers[2]);
+    }
+    else if (is_last_step_buffer(size)) correct_last_step(registers);
+    else if (is_fur_buffer(size)) shift_fur_camera(registers);
     else if (is_lighting_buffer(size)) shift_inverse_matrix(registers + 2);
     else if (size == 176) shift_inverse_matrix(registers);      // used to rebuild positions from depth
     else if (size == 192)                                       // the same, or the ambient light; both have this size

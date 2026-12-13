@@ -63,7 +63,11 @@ If there's already a `dinput8.dll` in there, it's from another mod, and you can 
 
 ## How to use it
 
-1. Go to the game's video options and turn the anti-aliasing off.
+**Important: the game's own anti-aliasing and motion blur have to be off.** You find the anti-aliasing in the video options, under Quality Settings:
+
+<img src="docs/images/turn-off-aa.jpg" width="460" alt="The game's Quality Settings with Anti-Aliasing set to Off">
+
+1. Set **Anti-Aliasing** to **Off**, like in the picture, and **Motion Blur** to **Off** too. Your other settings can stay as they are.
 2. Load a save and press **Insert**. The menu opens.
 3. Set Mode to DLSS or DLAA. The line at the bottom turns green when it's running.
 4. If you want frame generation, set it to 2x or 3x.
@@ -74,7 +78,7 @@ You can use the mouse or the arrow keys. Your choices are remembered for the nex
 | Setting | What it does |
 |---|---|
 | Mode | DLAA looks best. DLSS is faster, because the game renders at a lower resolution. Off means the game's own anti-aliasing. |
-| DLSS quality | Quality looks best, Performance is fastest. Only for DLSS. |
+| DLSS quality | Quality looks best, Ultra Performance is fastest but a lot blurrier. Only for DLSS. |
 | Sharpness | 0 to 10. 5 is the default. |
 | DLSS model | Leave it on K. J has a bit less ghosting but flickers more. E and F are older and lighter. |
 | Frame generation | 2x or 3x the frames. Needs the files from step 3 of the install, and "Hardware-accelerated GPU scheduling" turned on in the Windows graphics settings. |
@@ -86,6 +90,8 @@ Is Insert taken, or not on your keyboard? Open `dlaa.ini` in the `bin` folder an
 
 ## Problems
 
+- The line in the menu doesn't turn green? Check that the game's anti-aliasing is really off.
+- Very blurry when you look around? Turn off the game's motion blur. With DLSS it smears the picture a lot, worst in Ultra Performance.
 - Doesn't work together with DXVK.
 - If the game crashes while DLSS starts, the mod stays off the next time. You can turn it back on in the menu.
 - Only use it in single player. I don't know what happens online.
@@ -111,7 +117,7 @@ If you want to read the code, start with [docs/how-it-works.md](docs/how-it-work
 
 ## License
 
-**My own code** (everything in `src` and `tools`, the text in `docs`, and `build.bat`) is open source under the MIT license, see [LICENSE](LICENSE). You can use it, change it, share it: build your own better version with this code!. Just keep the license text with it.
+**My own code** (everything in `src` and `tools`, the text in `docs`, and `build.bat`) is open source under the MIT license, see [LICENSE](LICENSE). You can use it, change it, share it: build your own better version with this code! Just keep the license text with it.
 
 **The parts from others are not mine**, so that permission doesn't cover them:
 
