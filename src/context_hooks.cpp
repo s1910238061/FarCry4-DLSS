@@ -3,6 +3,7 @@
 #include "context_hooks.h"
 #include "camera.h"
 #include "context_state.h"
+#include "ground_detail.h"
 #include "log.h"
 #include "scene_finder.h"
 #include "texture_detail.h"
@@ -119,7 +120,11 @@ static void before_targets_change(ID3D11DeviceContext* context, UINT count, ID3D
 {
     // When the game draws its objects it fills five textures at once. The fifth one
     // receives how far every pixel has moved since the last frame.
-    if (targets && count >= 5 && count <= 8) upscaler_remember_motion(targets[4]);
+    if (targets && count >= 5 && count <= 8)
+    {
+        upscaler_remember_motion(targets[4]);
+        ground_detail_keep(context);
+    }
 
     if (scene_finder_target_changed(context, count, targets, depth))
         context_hooks_install(context);  // our own drawing can remove the hooks

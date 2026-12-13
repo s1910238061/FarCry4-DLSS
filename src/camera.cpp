@@ -351,39 +351,52 @@ static void switch_off_shadow_smoothing(Register* registers)
     if (is_our_size && share_of_new_frame > 0 && share_of_new_frame <= 1) share_of_new_frame = 1;
 }
 
-// Things close to the camera get blurred. The game makes the blur wider at low resolutions and
-// narrower at high ones: compared to 1080p it is about half as wide at 1440p, but more than
-// twice as wide at 720p. So every DLSS quality would look different. This gives all of them
+// Things close to the camera get blurred. The game makes the blur stronger at low resolutions
+// and weaker at high ones, so every DLSS quality would look different. This gives all of them
 // the blur of 1080p.
-static void correct_near_blur(Register* registers)
+//
+// The game sends three numbers for it: the width of the blur in parts of the picture (x and y)
+// and in pixels (z). The last one also decides how much of the blur gets mixed into the sharp
+// picture. Returns false if these are not the numbers of the blur.
+static bool correct_near_blur(float* blur)
 {
-    float* radius = registers[2];      // in parts of the picture (x and y), in pixels (z)
-    const float* size = registers[6];  // width, height, 1/width, 1/height
+    // The blur works at half the resolution. The numbers belong together, that's how to
+    // recognise them.
+    const float width = render_size.width / 2.0f, height = render_size.height / 2.0f;
+    if (!(blur[2] > 0) || !nearly_equal(blur[0] * width, blur[2]) || !nearly_equal(blur[1] * height, blur[2])) return false;
 
-    // The blur works at half the resolution. Other buffers are just as long as this one, so
-    // also check that the two ways to say the radius agree.
-    const bool is_half_our_size = nearly_equal(size[0] * 2, (float)render_size.width) && nearly_equal(size[1] * 2, (float)render_size.height) &&
-                                  nearly_equal(size[2] * size[0], 1) && nearly_equal(size[3] * size[1], 1);
-    const bool is_radius = radius[2] > 0 && nearly_equal(radius[0] * size[0], radius[2]) && nearly_equal(radius[1] * size[1], radius[2]);
-    if (!is_half_our_size || !is_radius) return;
+    // The game divides z by the height of the picture. x and y are divided by it once more, to
+    // get from pixels to parts of the picture.
+    const float correction = render_size.height / 1080.0f;
+    blur[0] *= correction * correction;
+    blur[1] *= correction * correction;
+    blur[2] *= correction;
+    return true;
+}
 
-    // The game's radius shrinks with the height, once because it counts in pixels and once
-    // more because it divides by the height. That's why this is squared.
-    const float height = render_size.height / 1080.0f;
-    for (int i = 0; i < 3; ++i) radius[i] *= height * height;
+// The last step puts the picture together. It needs the numbers of the blur as well.
+static void correct_last_step(Register* registers)
+{
+    if (!correct_near_blur(registers[1])) return;
+
+    // The game also adds film grain here. DLSS enlarges the picture afterwards, and the grain
+    // with it. Make it weaker by the same amount, or it would stand out.
+    float& film_grain = registers[19][1];
+    film_grain *= (float)render_size.height / output_size.height;
 }
 
 // The game's smaller buffers are recognised by their size. It rounds sizes up to 64 bytes
 // in some places, so there are two sizes for each.
 static bool is_shadow_smoothing_buffer(UINT size) { return size == 112 || size == 128; }
 static bool is_near_blur_buffer(UINT size) { return size == 112 || size == 128; }
+static bool is_last_step_buffer(UINT size) { return size == 352 || size == 384; }
 static bool is_lighting_buffer(UINT size) { return size == 1648 || size == 1664; }
 static bool is_fur_buffer(UINT size) { return size == 368; }
 
 bool camera_wants_buffer(UINT size)
 {
     return size == view_buffer::SIZE || size == 176 || size == 192 || is_lighting_buffer(size) ||
-           is_shadow_smoothing_buffer(size) || is_near_blur_buffer(size) || is_fur_buffer(size);
+           is_shadow_smoothing_buffer(size) || is_near_blur_buffer(size) || is_last_step_buffer(size) || is_fur_buffer(size);
 }
 
 void camera_edit_buffer(float* numbers, UINT size)
@@ -394,8 +407,9 @@ void camera_edit_buffer(float* numbers, UINT size)
     else if (is_shadow_smoothing_buffer(size) || is_near_blur_buffer(size))  // both have the same size
     {
         switch_off_shadow_smoothing(registers);
-        correct_near_blur(registers);
+        correct_near_blur(registers[2]);
     }
+    else if (is_last_step_buffer(size)) correct_last_step(registers);
     else if (is_fur_buffer(size)) shift_fur_camera(registers);
     else if (is_lighting_buffer(size)) shift_inverse_matrix(registers + 2);
     else if (size == 176) shift_inverse_matrix(registers);      // used to rebuild positions from depth

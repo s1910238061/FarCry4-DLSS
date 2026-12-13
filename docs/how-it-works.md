@@ -17,6 +17,7 @@ The mod has to notice what the game does. For that it swaps addresses in memory:
 | [present_hook.cpp](../src/present_hook.cpp) | "This frame is finished, show it." Runs once per frame. |
 | [context_hooks.cpp](../src/context_hooks.cpp) | Where the game draws, the camera data it sends, and its texture settings. |
 | [fur_motion.cpp](../src/fur_motion.cpp) | Two of the game's shaders while they are created, to fix a mistake in the fur. |
+| [ground_detail.cpp](../src/ground_detail.cpp) | The shaders of the ground while they are created, to keep the ground sharp. |
 | [input.cpp](../src/input.cpp) | Mouse and keyboard, only while the menu is open. |
 
 ## One frame with DLSS
@@ -38,9 +39,19 @@ Fur flickered for two reasons, one for each setting in the game:
 - **Simulated** (NVIDIA HairWorks) has its own copy of the camera. The mod has to shift that one too, or the fur shakes against everything else. That's in `camera.cpp`.
 - **Normal fur** tells DLSS a wrong movement, which is a mistake in the game. `fur_motion.cpp` corrects the two shaders that calculate it.
 
-## Blur close to the camera
+## Sharp textures
 
-The game blurs things right in front of you, but how much depends on the resolution: at 720p it's four times as wide as at 1440p. With DLSS that means every quality setting looks different. `camera.cpp` corrects the number the game sends, so it always looks like it does at 1080p.
+Every texture exists in several sizes, called mipmaps. The fewer pixels the game draws, the smaller the size it picks, so with DLSS everything would get blurry. `texture_detail.cpp` makes the graphics card pick the size it would use at full resolution. It also raises the anisotropic filtering from 8x to 16x, which keeps surfaces sharp that you see at a flat angle.
+
+The ground is special. It's one huge texture that the game paints while you walk around, and its shaders pick the size on their own. So `ground_detail.cpp` adds one instruction to them.
+
+## Blur and film grain
+
+The game blurs things right in front of you, but how much depends on the resolution: at 720p the blur is four times as wide as at 1440p. With DLSS that means every quality setting looks different. `camera.cpp` corrects the numbers the game sends, so it always looks like it does at 1080p.
+
+The game also adds film grain. DLSS enlarges it together with the picture, so `camera.cpp` makes it weaker first.
+
+The game's motion blur should be off. The game smears the small picture before DLSS enlarges it, and DLSS can't bring back detail that is already gone.
 
 ## Frame generation
 
@@ -57,7 +68,7 @@ NVIDIA's frame generation needs DirectX 12, but the game uses DirectX 11. So [dx
 | `camera` | Shifts the camera |
 | `low_resolution` | Switches the game to a lower resolution |
 | `fur_motion` | Corrects the movement of fur |
-| `texture_detail` | Keeps textures sharp at a lower resolution |
+| `texture_detail`, `ground_detail` | Keep textures and the ground sharp at a lower resolution |
 | `upscaler` | Runs DLSS and DLAA |
 | `shaders.h` | Small programs for the graphics card: copying and sharpening |
 | `context_state` | Puts DirectX back the way the game left it |
@@ -67,7 +78,8 @@ NVIDIA's frame generation needs DirectX 12, but the game uses DirectX 11. So [dx
 | `frame_statistics`, `speed_test`, `gpu_timer` | Measuring |
 | `screenshots` | Takes pictures to compare the kinds of anti-aliasing |
 | `settings`, `log` | dlaa.ini and dlaa.log |
-| `matrix`, `shader_checksum`, `common` | Small helpers |
+| `shader_code`, `shader_checksum` | Help to change the game's shaders |
+| `matrix`, `common` | Small helpers |
 | `test_functions` | Only for automated tests |
 
 ## Words you'll run into

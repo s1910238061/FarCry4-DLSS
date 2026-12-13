@@ -63,11 +63,11 @@ If there's already a `dinput8.dll` in there, it's from another mod, and you can 
 
 ## How to use it
 
-**Important: the game's own anti-aliasing has to be off.** You find it in the video options, under Quality Settings:
+**Important: the game's own anti-aliasing and motion blur have to be off.** You find the anti-aliasing in the video options, under Quality Settings:
 
 <img src="docs/images/turn-off-aa.jpg" width="460" alt="The game's Quality Settings with Anti-Aliasing set to Off">
 
-1. Set **Anti-Aliasing** to **Off**, like in the picture. Your other settings can stay as they are.
+1. Set **Anti-Aliasing** to **Off**, like in the picture, and **Motion Blur** to **Off** too. Your other settings can stay as they are.
 2. Load a save and press **Insert**. The menu opens.
 3. Set Mode to DLSS or DLAA. The line at the bottom turns green when it's running.
 4. If you want frame generation, set it to 2x or 3x.
@@ -91,6 +91,7 @@ Is Insert taken, or not on your keyboard? Open `dlaa.ini` in the `bin` folder an
 ## Problems
 
 - The line in the menu doesn't turn green? Check that the game's anti-aliasing is really off.
+- Very blurry when you look around? Turn off the game's motion blur. With DLSS it smears the picture a lot, worst in Ultra Performance.
 - Doesn't work together with DXVK.
 - If the game crashes while DLSS starts, the mod stays off the next time. You can turn it back on in the menu.
 - Only use it in single player. I don't know what happens online.
