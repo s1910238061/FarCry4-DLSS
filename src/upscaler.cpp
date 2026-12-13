@@ -30,7 +30,6 @@ struct Upscaler
     // DirectX
     ComPtr<ID3D11Device1> device;
     ComPtr<ID3D11DeviceContext1> context;
-    ComPtr<ID3DDeviceContextState> own_state;
     ComPtr<ID3D11Buffer> constants;
     ComPtr<ID3D11ComputeShader> prepare_shader, prepare_multisampled_shader, load_picture_shader, finish_shader;
 
@@ -178,17 +177,6 @@ static bool start_directx(ID3D11DeviceContext* game_context)
         return false;
     }
 
-    const D3D_FEATURE_LEVEL level = device->GetFeatureLevel();
-    D3D_FEATURE_LEVEL level_received;
-    const bool single_threaded = (device->GetCreationFlags() & D3D11_CREATE_DEVICE_SINGLETHREADED) != 0;
-    if (FAILED(upscaler.device->CreateDeviceContextState(single_threaded ? D3D11_1_CREATE_DEVICE_CONTEXT_STATE_SINGLETHREADED : 0,
-                                                         &level, 1, D3D11_SDK_VERSION, __uuidof(ID3D11Device1),
-                                                         &level_received, &upscaler.own_state)))
-    {
-        log_line("could not create a context state");
-        return false;
-    }
-
     const D3D11_BUFFER_DESC buffer = { sizeof(ShaderConstants), D3D11_USAGE_DEFAULT, D3D11_BIND_CONSTANT_BUFFER, 0, 0, 0 };
     return SUCCEEDED(device->CreateBuffer(&buffer, nullptr, &upscaler.constants)) &&
            compile_shader("PrepareFrame", upscaler.prepare_shader) &&
@@ -242,9 +230,9 @@ static bool is_created_for(Size render_size, Size output_size, int quality)
 }
 
 // Creating DLSS needs the slow way of saving the game's state, running it doesn't.
-static ID3DDeviceContextState* state_for_creating(Size render_size, Size output_size, int quality)
+static SaveWhat state_to_save(Size render_size, Size output_size, int quality)
 {
-    return is_created_for(render_size, output_size, quality) ? nullptr : upscaler.own_state.Get();
+    return is_created_for(render_size, output_size, quality) ? SaveWhat::ComputeAndTargets : SaveWhat::Everything;
 }
 
 // Creates DLSS, or DLAA if quality is DLAA_QUALITY, together with the textures it needs.
@@ -480,7 +468,7 @@ bool upscaler_run_dlaa(ID3D11DeviceContext* context, ID3D11RenderTargetView* tar
     const Size size = { target_description.Width, target_description.Height };
     bool succeeded = false;
     {
-        SavedState saved(upscaler.context.Get(), state_for_creating(size, size, DLAA_QUALITY));
+        SavedState saved(upscaler.context.Get(), state_to_save(size, size, DLAA_QUALITY));
         if (create_dlss(size, size, DLAA_QUALITY))
         {
             ShaderConstants constants = frame_constants();
@@ -503,7 +491,7 @@ bool upscaler_keep_scene(ID3D11DeviceContext* context, ID3D11ShaderResourceView*
 {
     if (!start_if_needed(context)) return false;
 
-    SavedState saved(upscaler.context.Get(), state_for_creating(render_size, output_size, settings.quality));
+    SavedState saved(upscaler.context.Get(), state_to_save(render_size, output_size, settings.quality));
     const bool created = create_dlss(render_size, output_size, settings.quality);
     if (created)
     {
