@@ -12,7 +12,7 @@ struct Settings
 {
     Mode mode = Mode::Off;
     Mode last_active_mode = Mode::DLAA;  // what the compare key switches back on
-    int quality = 0;                     // DLSS: 0 = Quality, 1 = Balanced, 2 = Performance
+    int quality = 0;                     // DLSS: 0 = Quality, 1 = Balanced, 2 = Performance, 3 = Ultra Performance
     int sharpness = 5;                   // 0 to 10
     int model = 11;                      // which of NVIDIA's AI models: 1 = A, 2 = B, ... 11 = K
     int frame_limit = 0;                 // frames per second, 0 = no limit

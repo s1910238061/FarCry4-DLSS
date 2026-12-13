@@ -64,7 +64,7 @@ void settings_load(const char* folder)
     settings.mode = (Mode)read_in_range("enabled", 0, 2, 0);
     if (settings.mode != Mode::Off) settings.last_active_mode = settings.mode;
 
-    settings.quality = read_in_range("quality", 0, 2, 0);
+    settings.quality = read_in_range("quality", 0, 3, 0);
     settings.sharpness = read_in_range("sharpness", 0, 10, 5);
     settings.model = settings_read("model", 11);
     if (settings.model != 5 && settings.model != 6 && settings.model != 10) settings.model = 11;

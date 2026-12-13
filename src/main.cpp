@@ -1,5 +1,6 @@
 // Start here. Windows calls DllMain when the game loads the mod.
 #include "common.h"
+#include "fur_motion.h"
 #include "log.h"
 #include "present_hook.h"
 #include "settings.h"
@@ -60,6 +61,7 @@ static DWORD WINAPI start_mod(void*)
     stay_off_after_crash();
     log_line("mod started, %s", settings.mode == Mode::Off ? "off" : "on (last choice in the menu)");
 
+    fur_motion_install();
     present_hook_install();
     return 0;
 }

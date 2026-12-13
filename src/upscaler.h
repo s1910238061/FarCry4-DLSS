@@ -7,7 +7,7 @@
 
 // ---- Quality levels of DLSS ----
 
-const int QUALITY_LEVELS = 3;
+const int QUALITY_LEVELS = 4;
 const char* quality_name(int quality);
 float quality_scale(int quality);                          // 0.5 = half the width and half the height
 Size quality_render_size(int quality, Size output_size);

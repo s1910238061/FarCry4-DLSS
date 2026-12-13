@@ -19,6 +19,7 @@ static const struct { const char* name; float scale; NVSDK_NGX_PerfQuality_Value
     { "Quality", 1 / 1.5f, NVSDK_NGX_PerfQuality_Value_MaxQuality },
     { "Balanced", 0.58f, NVSDK_NGX_PerfQuality_Value_Balanced },
     { "Performance", 0.5f, NVSDK_NGX_PerfQuality_Value_MaxPerf },
+    { "Ultra Performance", 1 / 3.0f, NVSDK_NGX_PerfQuality_Value_UltraPerformance },
 };
 
 static const int DLAA_QUALITY = -1;    // used in place of a DLSS quality level
@@ -281,7 +282,8 @@ static bool create_dlss(Size render_size, Size output_size, int quality)
 
     // The AI model can be chosen for every quality level separately. We use the same for all.
     for (const char* name : { NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_DLAA, NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Quality,
-                              NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Balanced, NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Performance })
+                              NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Balanced, NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Performance,
+                              NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_UltraPerformance })
         upscaler.ngx_parameters->Set(name, (unsigned)settings.model);
 
     const NVSDK_NGX_Result result = NGX_D3D11_CREATE_DLSS_EXT(upscaler.context.Get(), &upscaler.dlss, upscaler.ngx_parameters, &request);
