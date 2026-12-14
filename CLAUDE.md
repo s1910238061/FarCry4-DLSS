@@ -164,7 +164,8 @@ path and its overlay freezes. That was the bug fixed in 0.2.1. It was slow as we
   has changed the game's old window to the newer "flip" kind, and only one of those is allowed per window. Windows does
   that for a list of games, going by the name of the program, and `GetDesc` still reports the old kind. Up to 0.2.1 the mod
   then went on with DirectX 11, without frame generation, unless the player ticked "Disable fullscreen optimizations" in the
-  properties of `FarCry4.exe`. Now `inner_window.cpp` makes a window inside the game's window and uses that one, but
+  properties of `FarCry4.exe`. A player reported that this did not help on their PC, but turning off "Optimizations for windowed
+  games" in the Windows graphics settings did. So recommend that one. Now `inner_window.cpp` makes a window inside the game's window and uses that one, but
   only after Windows has refused the normal way. Streamline still writes its own error line about the first attempt.
   Not tried in the real game yet. The test game can't show if pictures are added: it gets none either way.
 - The game can start windowed and switch to fullscreen later. `dx12_presenter.cpp` checks for fullscreen only at the first
