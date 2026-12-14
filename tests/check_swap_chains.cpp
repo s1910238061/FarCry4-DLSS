@@ -47,16 +47,22 @@ bool check_swap_chains()
     ComPtr<IDXGISwapChain> after_pause = create_swap_chain();
     passed &= expect(after_pause && !belongs_to_mod(after_pause.Get()), "another one after a pause is left alone");
 
+    passed &= expect(game_mod_still_works(), "the mod works");
+    passed &= expect(game_low_resolution_stops(), "the low resolution stops while the game changes its own");
+
+    // Overlays can hold on to the old one for a while.
+    ComPtr<IDXGISwapChain> old_one = game_swap_chain();
     game_replace_swap_chain();
     for (int i = 0; i < 200 && !belongs_to_mod(game_swap_chain()); ++i)
     {
         game_show();
         Sleep(10);
     }
-    game_show();  // the mod finds it when it shows a frame
     passed &= expect(belongs_to_mod(game_swap_chain()), "the mod finds a new one of the game");
+    passed &= expect(game_mod_still_works(), "the mod still works with the new one");
 
     ComPtr<IDXGISwapChain> last = create_swap_chain();
     passed &= expect(last && !belongs_to_mod(last.Get()), "and leaves others alone again");
+    passed &= expect(!game_shared_table_was_changed(), "the shared table never changed, not even for a moment");
     return passed;
 }

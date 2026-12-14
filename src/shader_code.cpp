@@ -47,13 +47,13 @@ void shader_finish(Numbers& shader, size_t code, UINT32 added_numbers)
     shader_update_checksum(shader.data());
 }
 
-bool shader_hook_creation(int position_in_table, void* our_function, void** original_function)
+bool device_hook_creation(int position_in_table, void* our_function, void** original_function)
 {
     static ComPtr<ID3D11Device>& device = *new ComPtr<ID3D11Device>;  // never deleted, see common.h
     if (!device)
     {
         const HRESULT result = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &device, nullptr, nullptr);
-        if (FAILED(result)) { log_line("could not correct the game's shaders: %08lx", result); return false; }
+        if (FAILED(result)) { log_line("could not hook the DirectX device: %08lx", result); return false; }
     }
     void** table = *(void***)device.Get();
     replace_pointer(&table[position_in_table], our_function, original_function);

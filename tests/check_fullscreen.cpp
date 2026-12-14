@@ -84,6 +84,17 @@ bool check_fullscreen()
     passed &= expect(game_believes_fullscreen(), "the game believes in fullscreen");
     passed &= expect(EqualRect(&during, &screen), "the window fills the screen");
 
+    // With another resolution the game makes a new swap chain. The mod must not go on showing the
+    // last picture of the old one.
+    ComPtr<IDXGISwapChain> old_one = game_swap_chain();
+    game_replace_swap_chain({ 1920, 1080 });
+    for (int i = 0; i < 60; ++i) game_show();
+    passed &= expect(log_contains("dx12: new size 1920x1080"), "a new swap chain with a lower resolution is shown");
+    game_replace_swap_chain();
+    game_run_frames(60);
+    passed &= expect(game_mod_still_works(), "and one with the old resolution again");
+    passed &= check_visible_picture();
+
     game_swap_chain()->SetFullscreenState(FALSE, nullptr);
     game_run_frames(60);
     const RECT after = window_area();

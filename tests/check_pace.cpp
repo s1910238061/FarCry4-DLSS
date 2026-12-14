@@ -45,21 +45,11 @@ bool check_pace()
     return fabs(1000 / average - 60) < 0.6 && spread < 1;
 }
 
-// If DirectX 12 can't be used, the mod goes on with DirectX 11. Only its log tells.
-static bool log_contains(const char* text)
-{
-    FILE* file = _fsopen("dlaa.log", "r", _SH_DENYNO);  // the mod still has it open
-    if (!file) return false;
-    char line[500];
-    bool found = false;
-    while (!found && fgets(line, sizeof line, file)) found = strstr(line, text) != nullptr;
-    fclose(file);
-    return found;
-}
-
 bool check_pace_dx12()
 {
     const bool even = check_pace();
+
+    // If DirectX 12 can't be used, the mod goes on with DirectX 11. Only its log tells.
     const bool used_dx12 = log_contains("showing the game through D3D12");
     if (!used_dx12) printf("   DirectX 12 WAS NOT USED, see dlaa.log\n");
     return even && used_dx12;

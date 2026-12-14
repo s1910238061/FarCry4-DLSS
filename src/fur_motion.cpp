@@ -128,5 +128,5 @@ static HRESULT STDMETHODCALLTYPE our_create_vertex_shader(ID3D11Device* device, 
 void fur_motion_install()
 {
     const int CREATE_VERTEX_SHADER = 12;  // position in the function table
-    shader_hook_creation(CREATE_VERTEX_SHADER, (void*)&our_create_vertex_shader, (void**)&original_create_vertex_shader);
+    device_hook_creation(CREATE_VERTEX_SHADER, (void*)&our_create_vertex_shader, (void**)&original_create_vertex_shader);
 }

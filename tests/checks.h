@@ -1,6 +1,8 @@
 // The checks. Each one returns true if everything is as it should be, and prints what it found.
 #pragma once
 
+bool log_contains(const char* text);  // has the mod written this into dlaa.log?
+
 bool check_picture(double still_limit, double moving_limit);  // the limits are the largest allowed errors
 bool check_state();     // does the mod put DirectX back the way it was?
 bool check_numbers();   // does the mod change the game's numbers correctly?

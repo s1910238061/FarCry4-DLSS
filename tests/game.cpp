@@ -1,6 +1,8 @@
 #include "game.h"
+#include "checks.h"
 
 #include <d3dcompiler.h>
+#include <share.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -24,7 +26,7 @@ struct Game
     Target scene, scene_depth, unused[3], motion;
     Target depth_copy;
     Target small_picture, small_picture_extra;
-    Target large_picture, interface_depth;
+    Target large_picture, interface_depth;  // the large picture is the one of the window
 
     ComPtr<ID3D11VertexShader> point_shader, whole_screen_shader;
     ComPtr<ID3D11PixelShader> surface_shader, colors_shader, enlarge_shader, add_shader;
@@ -127,7 +129,6 @@ static void create_targets()
     game.depth_copy = create_target(size, DXGI_FORMAT_R32_TYPELESS, DXGI_FORMAT_R32_FLOAT);
     game.small_picture = create_target(size, DXGI_FORMAT_B8G8R8A8_TYPELESS, DXGI_FORMAT_B8G8R8A8_UNORM);
     game.small_picture_extra = create_target(size, DXGI_FORMAT_R8_TYPELESS, DXGI_FORMAT_R8_UNORM);
-    game.large_picture = create_target(WINDOW_SIZE, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_B8G8R8A8_UNORM);
     game.interface_depth = create_depth(WINDOW_SIZE, DXGI_FORMAT_D24_UNORM_S8_UINT, DXGI_FORMAT_D24_UNORM_S8_UINT);
 }
 
@@ -184,33 +185,61 @@ static void create_window_and_device()
                                             &game.swap_chain, &game.device, nullptr, &game.context), "window");
 }
 
+// The last steps of a frame are drawn directly into the picture of the window.
+static void prepare_window_picture()
+{
+    game.large_picture = {};
+    must_work(game.swap_chain->GetBuffer(0, IID_PPV_ARGS(&game.large_picture.texture)), "picture of the window");
+    must_work(game.device->CreateRenderTargetView(game.large_picture.texture.Get(), nullptr, &game.large_picture.output), "output");
+}
 
-void game_replace_swap_chain()
+// All swap chains share one table with the addresses of their functions. This looks at Present in
+// it all the time, from before the mod is loaded.
+static volatile bool shared_table_was_changed = false;
+bool game_shared_table_was_changed() { return shared_table_was_changed; }
+
+static DWORD WINAPI watch_shared_table(void* table)
+{
+    const int PRESENT = 8;
+    void* volatile* present = (void* volatile*)table + PRESENT;
+    void* const original = *present;
+    for (;; Sleep(1))
+        if (*present != original) shared_table_was_changed = true;
+}
+
+void game_replace_swap_chain(Size size)
 {
     ComPtr<IDXGIFactory> factory;
     DXGI_SWAP_CHAIN_DESC description = {};
     must_work(game.swap_chain->GetParent(IID_PPV_ARGS(&factory)), "factory");
     game.swap_chain->GetDesc(&description);
+    description.BufferDesc.Width = size.width;
+    description.BufferDesc.Height = size.height;
 
+    game.large_picture = {};
     game.swap_chain.Reset();
     game.context->ClearState();
     game.context->Flush();  // DirectX may wait with the deletion until here
     must_work(factory->CreateSwapChain(game.device.Get(), &description, &game.swap_chain), "new swap chain");
+    prepare_window_picture();
 }
 
 
 // ---- Starting ----
 
-// The mod waits a few seconds before it hooks Present. Then the entry in the function table
-// points into its file.
-static bool mod_is_ready()
+bool log_contains(const char* text)
 {
-    const int PRESENT = 8;
-    void* function = (*(void***)game.swap_chain.Get())[PRESENT];
-    HMODULE owner = nullptr;
-    GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (const char*)function, &owner);
-    return owner && owner == GetModuleHandleA("dinput8.dll");
+    FILE* file = _fsopen("dlaa.log", "r", _SH_DENYNO);  // the mod still has it open
+    if (!file) return false;
+    char line[500];
+    bool found = false;
+    while (!found && fgets(line, sizeof line, file)) found = strstr(line, text) != nullptr;
+    fclose(file);
+    return found;
 }
+
+// The mod waits a few seconds before it begins.
+static bool mod_is_ready() { return log_contains("watching the game's DirectX 11 context"); }
 
 static void write_ini(const char* ini)
 {
@@ -223,7 +252,9 @@ static void write_ini(const char* ini)
 bool game_start(const char* ini)
 {
     write_ini(ini);
+    DeleteFileA("dlaa.log");
     create_window_and_device();
+    CreateThread(nullptr, 0, watch_shared_table, *(void**)game.swap_chain.Get(), 0, nullptr);
 
     // Without a path Windows would maybe take its own dinput8.dll.
     char folder[MAX_PATH], mod[MAX_PATH + 16];
@@ -234,6 +265,10 @@ bool game_start(const char* ini)
         printf("dinput8.dll or the TXAA stand-in is missing\n");
         return false;
     }
+
+    // The real game loads the mod before it prepares anything. Here the mod only gets a moment.
+    Sleep(1000);
+    prepare_window_picture();
 
     for (const double began = time_in_ms(); !mod_is_ready();)
     {
@@ -255,6 +290,24 @@ bool game_start(const char* ini)
     create_states();
     create_shaders();
     return true;
+}
+
+bool game_low_resolution_stops()
+{
+    video_settings[WINDOW_WIDTH] = 1920;
+    game_show();
+    const bool stopped = !game_low_resolution_is_on();
+    video_settings[WINDOW_WIDTH] = WINDOW_SIZE.width;
+    game_show();
+    return stopped && game_low_resolution_is_on();
+}
+
+// While DLSS is on, the mod asks for the low resolution again in every frame.
+bool game_mod_still_works()
+{
+    video_settings[LOW_RESOLUTION] = 0;
+    game_show();
+    return game_low_resolution_is_on();
 }
 
 
@@ -362,12 +415,6 @@ void game_draw_interface()
 
 void game_show()
 {
-    if (game.large_picture.texture)
-    {
-        ComPtr<ID3D11Texture2D> window_picture;
-        must_work(game.swap_chain->GetBuffer(0, IID_PPV_ARGS(&window_picture)), "picture of the window");
-        game.context->CopyResource(window_picture.Get(), game.large_picture.texture.Get());
-    }
     must_work(game.swap_chain->Present(0, 0), "Present");
 
     MSG message;

@@ -53,7 +53,9 @@ Decided already, don't reopen unless asked:
 2. `main.cpp` only does something if the program is `FarCry4.exe`. It starts a thread that loads the
    settings and installs the hooks.
 3. `fur_motion` and `ground_detail` hook the *creation* of shaders. This must happen early.
-4. `present_hook` waits for the game's window, then hooks `Present` (slot 8) and `Present1` (slot 22).
+4. `present_hook` hooks `CreateRenderTargetView` of the device (slot 9), also early. When the game prepares the
+   picture of its window, `GetParent` of that picture gives the game's swap chain. That one gets a function table of
+   its own with our `Present` (slot 8) and `Present1` (slot 22). The mod begins 3 seconds after the window appears.
 5. `context_hooks` hooks five functions of the immediate context: `PSSetSamplers` 10, `Map` 14,
    `Unmap` 15, `OMSetRenderTargets` 33, `OMSetRenderTargetsAndUnorderedAccessViews` 34.
 
@@ -149,12 +151,15 @@ path and its overlay freezes. That was the bug fixed in 0.2.1. It was slow as we
 - Needs DirectX 12, so `dx12_presenter.cpp` copies the finished picture through a shared texture into a
   DX12 swap chain in the same window. This is used if `framegen\sl.interposer.dll` exists, or with
   `dx12=1` in the ini. It's decided once, at the first frame. Not in exclusive fullscreen.
-- **Steam's overlay crashed the game up to 0.2.1** (stack overflow, 0xc00000fd in ntdll.dll, log ends after a few lines). Our
-  Present was in the function table that all swap chains share. Steam reads it at every new swap chain and hooked our function
-  too, then both called each other. Turning the overlay off didn't help, it was loaded anyway. Never write into that shared table for long: `present_hook.cpp` gives the game's swap
-  chain (and Streamline's) a table of its own.
-  The shared table is only changed for a moment, to find the game's swap chain. A first version of this searched again after
-  every pause of 3 seconds. Starting frame generation takes longer, so Steam found the search function and it crashed again.
+- **Steam's overlay crashed the game up to 0.2.1** (stack overflow, 0xc00000fd or 0xc0000005 in ntdll.dll, DINPUT8.dll or others).
+  Our Present was in the function table that all swap chains share. Steam reads it at every new swap chain and hooked our
+  function too, then both called each other. Turning the overlay off didn't help, it was loaded anyway.
+  **Never write into that shared table, not even for a moment.** Two attempts changed it only briefly, to find the game's
+  swap chain (until the next frame, then in pulses of 100 ms). Steam still caught it in the real game, both times.
+  `swap-chains` in `tests/` watches the table all the time. framepacer showed up in the crashes too, but isn't the cause.
+- **The game makes new swap chains** (seen with fullscreen and Alt+Tab), and the old one can live on because others still hold it. So
+  `present_hook` follows the one that shows frames. A version that waited for the old one to go lost the game's frames: DLSS stopped,
+  but the low resolution stayed on, and the 3D picture filled only a part of the screen with smeared edges.
 - **"dx12: swap chain failed 80070005"** (access denied) in a player's log: Windows' "Optimizations for windowed games"
   has changed the game's old window to the newer "flip" kind, and only one of those is allowed per window. Windows does
   that for a list of games, going by the name of the program, and `GetDesc` still reports the old kind. Up to 0.2.1 the mod
@@ -247,3 +252,4 @@ those. The game has to be closed to replace the dll.
 | 0.1 (2026-12-12) | First release. |
 | 0.2 (2026-12-13) | Fur fixed, sharp ground, 16x filtering, same near blur in every mode, weaker film grain, Ultra Performance. |
 | 0.2.1 (2026-12-13) | RTSS / MSI Afterburner overlay no longer freezes. |
+| 0.2.2 (2026-12-14) | No crash with Steam's overlay. Fullscreen works with frame generation installed, and so does changing the resolution. Inner window against error 80070005. |

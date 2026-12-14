@@ -43,6 +43,6 @@ size_t shader_instruction_length(const Numbers& shader, size_t at, size_t end); 
 // Call this after inserting instructions. It corrects all sizes, and the checksum.
 void shader_finish(Numbers& shader, size_t code, UINT32 added_numbers);
 
-// Catches one of the functions that create shaders. All DirectX devices of a program share
+// Catches one of the functions of a DirectX device, such as the ones that create shaders. All devices of a program share
 // one function table, so a device of our own is enough to reach the one the game will use.
-bool shader_hook_creation(int position_in_table, void* our_function, void** original_function);
+bool device_hook_creation(int position_in_table, void* our_function, void** original_function);

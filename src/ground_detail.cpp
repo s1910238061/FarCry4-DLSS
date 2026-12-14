@@ -143,5 +143,5 @@ static HRESULT STDMETHODCALLTYPE our_create_pixel_shader(ID3D11Device* device, c
 void ground_detail_install()
 {
     const int CREATE_PIXEL_SHADER = 15;  // position in the function table
-    shader_hook_creation(CREATE_PIXEL_SHADER, (void*)&our_create_pixel_shader, (void**)&original_create_pixel_shader);
+    device_hook_creation(CREATE_PIXEL_SHADER, (void*)&our_create_pixel_shader, (void**)&original_create_pixel_shader);
 }

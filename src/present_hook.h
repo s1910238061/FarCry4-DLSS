@@ -3,9 +3,12 @@
 #pragma once
 #include <dxgi.h>
 
-// Waits for the game's window first and then watches over the hook, so it never returns. Call it
-// on a thread of its own.
+// Call this early, before the game prepares the picture of its window.
 void present_hook_install();
+
+// Waits until the game is ready and then lets the mod begin. This takes a while, so call it on a
+// thread of its own.
+void present_hook_start();
 
 // From now on the mod also notices when this swap chain shows a picture.
 void present_hook_attach(IDXGISwapChain* swap_chain);

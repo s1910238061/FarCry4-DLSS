@@ -104,6 +104,10 @@ void low_resolution_set(Size render_size, Size window_size)
         if (times_logged++ < 3)
             log_line("lower resolution: the game's setting says %dx%d, the picture is %ux%u",
                      game.window_width, game.window_height, window_size.width, window_size.height);
+
+        // The game is changing its resolution. Our old numbers would leave a small picture in the corner.
+        if (switched_on_by_us) game.sub_resolution_enabled = 0;
+        switched_on_by_us = false;
         return;
     }
 

@@ -62,9 +62,10 @@ static DWORD WINAPI start_mod(void*)
     stay_off_after_crash();
     log_line("mod started, %s", settings.mode == Mode::Off ? "off" : "on (last choice in the menu)");
 
+    present_hook_install();
     fur_motion_install();
     ground_detail_install();
-    present_hook_install();
+    present_hook_start();
     return 0;
 }
 

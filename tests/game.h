@@ -13,8 +13,11 @@ bool game_start(const char* ini);
 ID3D11Device* game_device();
 ID3D11DeviceContext* game_context();
 IDXGISwapChain* game_swap_chain();
-void game_replace_swap_chain();  // throws it away and makes a new one for the same window
+bool game_shared_table_was_changed();  // has the mod changed the functions of all swap chains, even for a moment?
+void game_replace_swap_chain(Size size = WINDOW_SIZE);  // throws it away and makes a new one for the same window
 Size game_render_size();         // the size that the mod asked for
+bool game_low_resolution_stops(); // does the mod switch it off while the game has another resolution?
+bool game_mod_still_works();     // does the mod take part in the next frame?
 bool game_low_resolution_is_on();  // is the mod asking for a low resolution right now?
 
 // ---- The steps of a frame, see "One frame" in CLAUDE.md ----

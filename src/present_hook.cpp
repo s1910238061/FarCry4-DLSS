@@ -10,6 +10,7 @@
 #include "menu.h"
 #include "scene_finder.h"
 #include "screenshots.h"
+#include "shader_code.h"
 #include "speed_test.h"
 
 #include <dxgi1_6.h>
@@ -51,6 +52,8 @@ static HRESULT show_frame(IDXGISwapChain* swap_chain, ID3D11DeviceContext* conte
     return result;
 }
 
+static bool is_game_swap_chain(IDXGISwapChain* swap_chain);
+
 static HRESULT STDMETHODCALLTYPE our_present(IDXGISwapChain* swap_chain, UINT sync_interval, UINT flags)
 {
     if (flags & DXGI_PRESENT_TEST) return original_present(swap_chain, sync_interval, flags);  // only a question, shows nothing
@@ -62,6 +65,7 @@ static HRESULT STDMETHODCALLTYPE our_present(IDXGISwapChain* swap_chain, UINT sy
         statistics_count_shown_picture();
         return original_present(swap_chain, sync_interval, flags & ~DXGI_PRESENT_ALLOW_TEARING);
     }
+    if (!is_game_swap_chain(swap_chain)) return original_present(swap_chain, sync_interval, flags);
 
     ComPtr<ID3D11Device> device;
     ComPtr<ID3D11DeviceContext> context;
@@ -92,12 +96,11 @@ static HRESULT STDMETHODCALLTYPE our_present1(IDXGISwapChain* swap_chain, UINT s
 // All swap chains of a program share one table with the addresses of their functions. It would
 // be easy to write our functions into it, but Steam's overlay reads the same table. It would
 // take our Present for the real one and hook it too. Then we call Steam, Steam calls us, and so
-// on until the game crashes.
+// on until the game crashes. Even a short moment is too long, so we never change that table.
 //
-// So only the swap chains that we care about get a table of their own, a copy with our functions
-// in it. To find the game's swap chain, the shared table has to be changed once, but only for
-// the moment until the game shows its next frame. Steam must not look at it in that moment, so
-// keep it short.
+// Instead, the game's swap chain gets a table of its own, a copy with our functions in it.
+// To find that swap chain, we wait until the game prepares the picture of its window for
+// drawing. Such a picture knows which swap chain it belongs to.
 
 static const int RELEASE = 2, PRESENT = 8, PRESENT1 = 22;  // positions in the table
 
@@ -109,11 +112,13 @@ static void** shared_table;
 static void* copied_entries[IN_FRONT + TABLE_SIZE];
 static void** const own_table = copied_entries + IN_FRONT;
 
-typedef ULONG (STDMETHODCALLTYPE* ReleaseFunction)(IUnknown*);
-static ReleaseFunction original_release;
+static std::atomic<bool> game_is_ready = false;
 static std::atomic<IUnknown*> game_swap_chain = nullptr;
 
-// The game could throw its swap chain away and make a new one. Then we have to search again.
+typedef ULONG (STDMETHODCALLTYPE* ReleaseFunction)(IUnknown*);
+static ReleaseFunction original_release;
+
+// A new swap chain could get the address of one that is gone. So forget the old one.
 static ULONG STDMETHODCALLTYPE our_release(IUnknown* swap_chain)
 {
     const ULONG users_left = original_release(swap_chain);
@@ -121,11 +126,28 @@ static ULONG STDMETHODCALLTYPE our_release(IUnknown* swap_chain)
     return users_left;
 }
 
+static bool copy_table(void** table)
+{
+    memcpy(copied_entries, table - IN_FRONT, sizeof copied_entries);
+    original_present = (PresentFunction)own_table[PRESENT];
+    original_present1 = (Present1Function)own_table[PRESENT1];
+    original_release = (ReleaseFunction)own_table[RELEASE];
+    own_table[RELEASE] = (void*)&our_release;
+    own_table[PRESENT] = (void*)&our_present;
+    own_table[PRESENT1] = (void*)&our_present1;
+    fullscreen_hook_install(own_table);
+    shared_table = table;
+    return true;
+}
+
 void present_hook_attach(IDXGISwapChain* swap_chain)
 {
     // The first entry of every DirectX object is the address of its table.
     void*** table = (void***)swap_chain;
-    if (*table == shared_table) InterlockedExchangePointer((void**)table, own_table);
+    if (*table == own_table) return;
+
+    static const bool copied = copy_table(*table);  // only the first time
+    if (copied && *table == shared_table) InterlockedExchangePointer((void**)table, own_table);
 }
 
 static bool is_game_window(HWND window)
@@ -136,17 +158,38 @@ static bool is_game_window(HWND window)
     return owner == GetCurrentProcessId() && IsWindowVisible(window) && GetClientRect(window, &area) && area.right >= 640;
 }
 
-// Takes the place of Present in the shared table until the game calls it.
-static HRESULT STDMETHODCALLTYPE find_game_swap_chain(IDXGISwapChain* swap_chain, UINT sync_interval, UINT flags)
+static bool is_game_swap_chain(IDXGISwapChain* swap_chain)
 {
+    if (!game_is_ready) return false;
+    if (swap_chain == game_swap_chain) return true;
+
+    // The game can replace its swap chain, for example when it goes to fullscreen. Don't wait until
+    // the old one is gone, because overlays may hold on to it. The one that shows frames counts.
     DXGI_SWAP_CHAIN_DESC description = {};
     swap_chain->GetDesc(&description);
-    if (!is_game_window(description.OutputWindow)) return original_present(swap_chain, sync_interval, flags);
-
-    replace_pointer(&shared_table[PRESENT], (void*)original_present);
-    present_hook_attach(swap_chain);
+    if (!is_game_window(description.OutputWindow)) return false;
     game_swap_chain = swap_chain;
-    return our_present(swap_chain, sync_interval, flags);
+    static int times_logged = 0;
+    if (times_logged++ < 10) log_line("found the game's swap chain%s", times_logged > 1 ? " again, it made a new one" : "");
+    return true;
+}
+
+
+// ---- Finding the game's swap chain ----
+
+typedef HRESULT (STDMETHODCALLTYPE* CreateTargetViewFunction)(ID3D11Device*, ID3D11Resource*, const D3D11_RENDER_TARGET_VIEW_DESC*, ID3D11RenderTargetView**);
+static CreateTargetViewFunction original_create_target_view;
+
+// The game calls this once for every texture that it wants to draw into.
+static HRESULT STDMETHODCALLTYPE our_create_target_view(ID3D11Device* device, ID3D11Resource* texture, const D3D11_RENDER_TARGET_VIEW_DESC* description,
+                                                        ID3D11RenderTargetView** result)
+{
+    ComPtr<IDXGIResource> picture;
+    ComPtr<IDXGISwapChain> swap_chain;
+    if (texture) texture->QueryInterface(IID_PPV_ARGS(&picture));
+    if (picture) picture->GetParent(IID_PPV_ARGS(&swap_chain));  // fails for normal textures
+    if (swap_chain) present_hook_attach(swap_chain.Get());
+    return original_create_target_view(device, texture, description, result);
 }
 
 static BOOL CALLBACK check_window(HWND window, LPARAM result)
@@ -167,51 +210,17 @@ static void wait_for_game_window()
     Sleep(3000);  // let the game finish setting up DirectX
 }
 
-// Creates a small swap chain of our own, only to learn where the shared table is.
-static bool find_shared_table()
-{
-    HWND window = CreateWindowA("STATIC", "", WS_POPUP, 0, 0, 16, 16, nullptr, nullptr, nullptr, nullptr);
-    DXGI_SWAP_CHAIN_DESC description = {};
-    description.BufferDesc.Width = 16;
-    description.BufferDesc.Height = 16;
-    description.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-    description.SampleDesc.Count = 1;
-    description.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-    description.BufferCount = 1;
-    description.OutputWindow = window;
-    description.Windowed = TRUE;
-
-    ComPtr<IDXGISwapChain> swap_chain;
-    ComPtr<ID3D11Device> device;
-    const HRESULT result = D3D11CreateDeviceAndSwapChain(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION,
-                                                         &description, &swap_chain, &device, nullptr, nullptr);
-    if (SUCCEEDED(result)) shared_table = *(void***)swap_chain.Get();
-    else log_line("could not hook Present: %08lx", result);
-    swap_chain.Reset();
-    DestroyWindow(window);
-    return shared_table != nullptr;
-}
-
 void present_hook_install()
 {
+    const int CREATE_RENDER_TARGET_VIEW = 9;  // position in the function table
+    device_hook_creation(CREATE_RENDER_TARGET_VIEW, (void*)&our_create_target_view, (void**)&original_create_target_view);
+}
+
+void present_hook_start()
+{
     wait_for_game_window();
-    if (!find_shared_table()) return;
+    game_is_ready = true;
 
-    memcpy(copied_entries, shared_table - IN_FRONT, sizeof copied_entries);
-    original_present = (PresentFunction)own_table[PRESENT];
-    original_present1 = (Present1Function)own_table[PRESENT1];
-    original_release = (ReleaseFunction)own_table[RELEASE];
-    own_table[RELEASE] = (void*)&our_release;
-    own_table[PRESENT] = (void*)&our_present;
-    own_table[PRESENT1] = (void*)&our_present1;
-    fullscreen_hook_install(own_table);
-
-    const DWORD SEARCH_MS = 100, PAUSE_MS = 400;
-    for (;; Sleep(PAUSE_MS))
-    {
-        if (game_swap_chain) continue;
-        replace_pointer(&shared_table[PRESENT], (void*)&find_game_swap_chain);
-        for (DWORD waited = 0; waited < SEARCH_MS && !game_swap_chain; ++waited) Sleep(1);
-        replace_pointer(&shared_table[PRESENT], (void*)original_present);
-    }
+    Sleep(60000);  // the game can take a while until it shows its first picture
+    if (!game_swap_chain) log_line("could not find the game's swap chain, so the mod can't do anything");
 }
