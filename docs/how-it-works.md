@@ -73,7 +73,7 @@ NVIDIA's frame generation needs DirectX 12, but the game uses DirectX 11. So [dx
 | `shaders.h` | Small programs for the graphics card: copying and sharpening |
 | `context_state` | Puts DirectX back the way the game left it |
 | `frame_limiter` | Frame limit and even pacing |
-| `dx12_presenter`, `frame_generation` | Frame generation |
+| `dx12_presenter`, `fullscreen`, `inner_window`, `frame_generation` | Frame generation |
 | `menu`, `overlay`, `input` | What you see and click |
 | `frame_statistics`, `speed_test`, `gpu_timer` | Measuring |
 | `screenshots` | Takes pictures to compare the kinds of anti-aliasing |

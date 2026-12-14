@@ -8,3 +8,6 @@ nvsdk_ngx*
 nvngx*
 *.dll
 *.lib
+
+# Notes about the own PC
+CLAUDE.local.md

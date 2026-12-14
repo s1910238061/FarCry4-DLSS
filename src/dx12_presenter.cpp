@@ -11,7 +11,10 @@
 #include "frame_generation.h"
 #include "frame_limiter.h"
 #include "frame_statistics.h"
+#include "fullscreen.h"
+#include "inner_window.h"
 #include "log.h"
+#include "present_hook.h"
 #include "scene_finder.h"
 #include "settings.h"
 
@@ -71,6 +74,15 @@ static State state = State::Undecided;
 
 
 bool dx12_is_own_swap_chain(IDXGISwapChain* swap_chain) { return swap_chain && swap_chain == presenter.real_swap_chain; }
+
+bool dx12_shows_pictures_of(IDXGISwapChain* swap_chain)
+{
+    if (state != State::Running || swap_chain == presenter.swap_chain.Get() || dx12_is_own_swap_chain(swap_chain)) return false;
+    DXGI_SWAP_CHAIN_DESC description = {};
+    swap_chain->GetDesc(&description);
+    return description.OutputWindow == presenter.window;
+}
+
 HWND dx12_window() { return presenter.frame > 120 ? presenter.window : nullptr; }
 
 static bool succeeded(HRESULT result, const char* step)
@@ -181,7 +193,13 @@ static bool create_swap_chain(IDXGIFactory5* factory)
     description.AlphaMode = DXGI_ALPHA_MODE_UNSPECIFIED;
 
     ComPtr<IDXGISwapChain1> created;
-    const HRESULT result = factory->CreateSwapChainForHwnd(presenter.queue.Get(), presenter.window, &description, nullptr, nullptr, &created);
+    HRESULT result = factory->CreateSwapChainForHwnd(presenter.queue.Get(), presenter.window, &description, nullptr, nullptr, &created);
+    if (result == E_ACCESSDENIED)
+    {
+        log_line("dx12: Windows refuses a second swap chain in the game's window, using a window inside of it");
+        HWND inner_window = inner_window_create(presenter.window);
+        if (inner_window) result = factory->CreateSwapChainForHwnd(presenter.queue.Get(), inner_window, &description, nullptr, nullptr, &created);
+    }
     if (!succeeded(result, "swap chain")) return false;
     factory->MakeWindowAssociation(presenter.window, DXGI_MWA_NO_ALT_ENTER | DXGI_MWA_NO_WINDOW_CHANGES);
     return succeeded(created.As(&presenter.swap_chain), "swap chain 3") && get_swap_chain_pictures();
@@ -219,6 +237,7 @@ static bool start(ID3D11DeviceContext* context)
     if (presenter.has_frame_generation)
     {
         presenter.real_swap_chain = frame_generation_real_swap_chain(presenter.swap_chain.Get());
+        if (presenter.real_swap_chain) present_hook_attach(presenter.real_swap_chain);
         if (!presenter.real_swap_chain || !frame_generation_start()) frame_generation_set_status(FrameGenerationStatus::Failed);
     }
     log_line("dx12: showing the game through D3D12, %ux%u format %d", presenter.size.width, presenter.size.height, presenter.format);
@@ -399,6 +418,8 @@ bool dx12_present(IDXGISwapChain* game_swap_chain, ID3D11DeviceContext* context,
         state = State::Running;
     }
     if (description.OutputWindow != presenter.window) return false;
+    fullscreen_leave_if_real(game_swap_chain);
+    inner_window_follow();
 
     const Size size = { description.BufferDesc.Width, description.BufferDesc.Height };
     if (size != presenter.size && !change_size(size)) { state = State::Off; return false; }

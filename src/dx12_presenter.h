@@ -15,5 +15,8 @@ bool dx12_present(IDXGISwapChain* game_swap_chain, ID3D11DeviceContext* context,
 // True if Streamline is showing one of our pictures, and not the game.
 bool dx12_is_own_swap_chain(IDXGISwapChain* swap_chain);
 
+// True for the game's swap chain, if its pictures are shown with DirectX 12 right now.
+bool dx12_shows_pictures_of(IDXGISwapChain* swap_chain);
+
 // The game's window, or null until a few frames have been shown this way.
 HWND dx12_window();
