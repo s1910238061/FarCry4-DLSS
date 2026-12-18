@@ -27,14 +27,18 @@ static int selected_row = ROW_MODE;
 static const struct { Mode mode; const char* name; } MODES[] = { { Mode::Off, "Off" }, { Mode::DLAA, "DLAA" }, { Mode::DLSS, "DLSS" } };
 static const int MODE_COUNT = 3;
 
-// The newer models L and M are left out: they cost four times as much.
+// The newer models M and L cost about four times as much as K. That is fine on an RTX 40 or 50,
+// but on an RTX 30 they can take longer than the frame itself. So K stays the default.
+// NVIDIA made M for Performance and L for Ultra Performance. Both need DLSS 310.4 or newer.
 static const struct { int number; const char* name; } MODELS[] = {
     { 11, "K: best quality (default)" },
+    { 13, "M: newer, for RTX 40 and 50" },
+    { 12, "L: newer, for Ultra Performance" },
     { 10, "J: less ghosting, more flicker" },
     { 6, "F: older and lighter" },
     { 5, "E: older and lighter" },
 };
-static const int MODEL_COUNT = 4;
+static const int MODEL_COUNT = 6;
 
 static const char* const FRAME_GENERATION_NAMES[] = { "Off", "2x", "3x" };
 static const int MOST_GENERATED_FRAMES = 2;

@@ -15,6 +15,9 @@ static const struct { const char* name; const char* ini; bool (*run)(); } CHECKS
     { "picture-quality", "enabled=2\nquality=0\nsharpness=0", [] { return check_picture(0.020, 0.029); } },
     { "picture-performance", "enabled=2\nquality=2\nsharpness=0", [] { return check_picture(0.022, 0.027); } },
     { "picture-ultra", "enabled=2\nquality=3\nsharpness=0", [] { return check_picture(0.023, 0.032); } },
+    // The newer models, each with the quality NVIDIA made it for. Same limits as K, they should not be worse.
+    { "picture-performance-m", "enabled=2\nquality=2\nsharpness=0\nmodel=13", [] { return check_picture(0.022, 0.027); } },
+    { "picture-ultra-l", "enabled=2\nquality=3\nsharpness=0\nmodel=12", [] { return check_picture(0.023, 0.032); } },
     { "state-dlaa", "enabled=1", check_state },
     { "state-dlss", "enabled=2\nquality=2", check_state },
     { "numbers-dlaa", "enabled=1", check_numbers },

@@ -80,7 +80,7 @@ You can use the mouse or the arrow keys. Your choices are remembered for the nex
 | Mode | DLAA looks best. DLSS is faster, because the game renders at a lower resolution. Off means the game's own anti-aliasing. |
 | DLSS quality | Quality looks best, Ultra Performance is fastest but a lot blurrier. Only for DLSS. |
 | Sharpness | 0 to 10. 5 is the default. |
-| DLSS model | Leave it on K. J has a bit less ghosting but flickers more. E and F are older and lighter. |
+| DLSS model | Leave it on K. M and L are newer but cost a lot more, so only try them on an RTX 40 or 50 (M for Performance, L for Ultra Performance). They need a DLSS dll from 310.4 on. J has a bit less ghosting but flickers more. E and F are older and lighter. |
 | Frame generation | 2x or 3x the frames. Needs the files from step 3 of the install, and "Hardware-accelerated GPU scheduling" turned on in the Windows graphics settings. |
 | Frame limit | Pick something your PC can hold all the time, then it feels smoother. |
 | Overlay | Shows fps, frame pacing and CPU load. |

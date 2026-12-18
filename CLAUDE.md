@@ -29,7 +29,9 @@ Decided already, don't reopen unless asked:
   the default sharpness is 5. F6, F7 and F8 only work with "Developer keys" on.
 - The player has to turn off the game's anti-aliasing and motion blur. No motion blur code in the mod.
 - The near blur looks like 1080p in every mode. The fur fix is good enough. Sharper textures stay on.
-- DLSS models offered: K (default), J, F, E. L and M were left out, M took 17 ms at 1440p on an RTX 3060.
+- DLSS models offered: K (default), M, L, J, F, E. M took 17 ms at 1440p on an RTX 3060, so K stays the default and
+  M and L are marked as being for RTX 40 and 50. They need DLSS 310.4 or newer. NVIDIA's header says an unknown model
+  falls back to the default, but that was not tried with an older dll.
 
 ## Building
 
@@ -187,7 +189,7 @@ start of the game's work. With frame generation it waits for all pictures of a r
 ## Settings and log
 
 `dlaa.ini`, section `[dlaa]`, next to the dll: `enabled` (0 off, 1 DLAA, 2 DLSS), `quality` (0-3), `sharpness`,
-`model` (5 E, 6 F, 10 J, 11 K), `fps_limit`, `framegen` (0-2 added pictures), `hud`, `dev`, `menu_key`, `toggle_key`,
+`model` (5 E, 6 F, 10 J, 11 K, 12 L, 13 M), `fps_limit`, `framegen` (0-2 added pictures), `hud`, `dev`, `menu_key`, `toggle_key`,
 `textures`, `dx12`, `fg_limiter` (1 = Reflex limits), `fg_log`. `starting` and `fg_starting` are written by the crash
 guard: if one is still 1 at the next start, that part stays off.
 
@@ -214,6 +216,10 @@ Error compared with a perfect picture at 2560x1440, version 0.2.1, model K (lowe
 | DLSS Quality | 0.0183 | 0.0264 |
 | DLSS Performance | 0.0197 | 0.0246 |
 | DLSS Ultra Performance | 0.0205 | 0.0290 |
+| DLSS Performance, model M | 0.0177 | 0.0235 |
+| DLSS Ultra Performance, model L | 0.0199 | 0.0268 |
+
+The M and L rows were measured on 2026-12-18 with DLSS 310.9 (`picture-performance-m`, `picture-ultra-l`).
 
 The same checks run on old releases find their known mistakes: 0.1 fails on simulated fur, near blur and RTSS, 0.2 on RTSS only.
 

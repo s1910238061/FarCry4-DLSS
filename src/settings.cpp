@@ -67,7 +67,9 @@ void settings_load(const char* folder)
     settings.quality = read_in_range("quality", 0, 3, 0);
     settings.sharpness = read_in_range("sharpness", 0, 10, 5);
     settings.model = settings_read("model", 11);
-    if (settings.model != 5 && settings.model != 6 && settings.model != 10) settings.model = 11;
+    const bool model_is_offered = settings.model == 5 || settings.model == 6 || settings.model == 10 ||
+                                  settings.model == 12 || settings.model == 13;
+    if (!model_is_offered) settings.model = 11;
     settings.frame_limit = read_in_range("fps_limit", 20, 1000, 0);
     settings.generated_frames = read_in_range("framegen", 0, 2, 0);
     settings.show_overlay = settings_read("hud", 0) != 0;

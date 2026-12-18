@@ -14,7 +14,7 @@ rem changes the window of every FarCry4.exe, and DirectX 12 needs the inner wind
 set __COMPAT_LAYER=DISABLEDXMAXIMIZEDWINDOWEDMODE
 
 set FAILED=
-for %%c in (picture-dlaa picture-quality picture-performance picture-ultra state-dlaa state-dlss numbers-dlaa numbers-dlss textures-dlaa textures-dlss pace pace-dx12 fullscreen-dx12 swap-chains menu) do (
+for %%c in (picture-dlaa picture-quality picture-performance picture-ultra picture-performance-m picture-ultra-l state-dlaa state-dlss numbers-dlaa numbers-dlss textures-dlaa textures-dlss pace pace-dx12 fullscreen-dx12 swap-chains menu) do (
     .\FarCry4.exe %%c
     if errorlevel 1 call set "FAILED=%%FAILED%% %%c"
 )
